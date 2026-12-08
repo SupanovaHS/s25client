@@ -170,6 +170,8 @@ bool GameServer::Start(const CreateServerInfo& csi, const boost::filesystem::pat
                     playerInfos[i].ps = PlayerState::Free;
             }
 
+            playerInfos[0].ps = PlayerState::Free;
+
             ggs_ = save.ggs;
             currentGF = save.start_gf;
         }

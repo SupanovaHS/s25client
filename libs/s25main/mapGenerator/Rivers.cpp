@@ -65,15 +65,17 @@ namespace rttr { namespace mapGenerator {
             }
 
             currentNode = map.getTextures().GetNeighbour(currentNode, lastDir);
-
-            if(rnd.ByChance(splitRate))
+            if(node > length /4)
             {
-                auto splitDirection = direction + (rnd.ByChance(50) ? 5 : 1);
-                auto anotherRivers = CreateStream(rnd, map, currentNode, splitDirection, length / 2, splitRate / 2);
-
-                for(const MapPoint& node : anotherRivers)
+                if(rnd.ByChance(splitRate))
                 {
-                    river.insert(node);
+                    auto splitDirection = direction + (rnd.ByChance(50) ? 5 : 1);
+                    auto anotherRivers = CreateStream(rnd, map, currentNode, splitDirection, length / 2, splitRate / 2);
+
+                    for(const MapPoint& node : anotherRivers)
+                    {
+                        river.insert(node);
+                    }
                 }
             }
         }

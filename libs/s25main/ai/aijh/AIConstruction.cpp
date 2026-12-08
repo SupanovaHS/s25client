@@ -92,8 +92,8 @@ void AIConstruction::AddBuildJob(std::unique_ptr<BuildJob> job, bool front)
 void AIConstruction::ExecuteJobs(unsigned limit)
 {
     unsigned i = 0; // count up to limit
-    unsigned initconjobs = std::min<unsigned>(connectJobs.size(), 5);
-    unsigned initbuildjobs = std::min<unsigned>(buildJobs.size(), 5);
+    unsigned initconjobs = std::min<unsigned>(connectJobs.size(), 5000);
+    unsigned initbuildjobs = std::min<unsigned>(buildJobs.size(), 5000);
 
     for(; i < limit && !connectJobs.empty() && i < initconjobs;
         i++) // go through list, until limit is reached or list empty or when every entry has been checked
@@ -129,12 +129,59 @@ void AIConstruction::SetFlagsAlongRoad(const noRoadNode& roadNode, Direction dir
     curPos = aii.gwb.GetNeighbour(curPos, roadSeg.GetDir(isBwdDir, 0));
     // Start after getting first neighbor (min distance == 2)
     // and skip last 2 points (min distance and last is flag)
-    for(unsigned i = 1; i + 2 < roadSeg.GetLength(); ++i)
+    const auto& length = roadSeg.GetLength();
+
+    for(unsigned i = 1; i + 2 < length; ++i)
     {
         curPos = aii.gwb.GetNeighbour(curPos, roadSeg.GetDir(isBwdDir, i));
         aii.SetFlag(curPos);
         constructionlocations.push_back(curPos);
     }
+
+    /* for(unsigned i = 1; i + 2 < length; ++i)
+    {
+        curPos = aii.gwb.GetNeighbour(curPos, roadSeg.GetDir(isBwdDir, i));
+        if(aii.gwb.IsFlagAround(curPos))
+        {
+            if(length > 4)
+            {
+                aii.DestroyRoad(roadNode.GetPos(), dir);
+            }
+        } else
+        {
+            aii.SetFlag(curPos);
+            constructionlocations.push_back(curPos);
+        }
+    }*/
+
+    /*
+    // check route can place flags all the way, if not destroy it and re route
+    for(unsigned i = 1; i + 2 < roadSeg.GetLength(); ++i)
+    {
+        curPos = aii.gwb.GetNeighbour(curPos, roadSeg.GetDir(isBwdDir, i));
+        if(aii.gwb.IsFlagAround(curPos))
+        {
+            aii.DestroyRoad(roadNode.GetPos(), dir);
+            return;
+        }
+    }
+
+    // if we combine the 2 loops, and end up with an invalid flag placement, we then have a mare to sort out already
+    placed flags
+    // leaving them just leave a mess also
+    // best just check the route first
+
+    curPos = roadNode.GetPos();
+    curPos = aii.gwb.GetNeighbour(curPos, roadSeg.GetDir(isBwdDir, 0)); // reset position coz funky stuff
+
+    // now we can set flags all along
+    for(unsigned i = 1; i + 2 < roadSeg.GetLength(); ++i)
+    {
+        curPos = aii.gwb.GetNeighbour(curPos, roadSeg.GetDir(isBwdDir, i));
+
+        aii.SetFlag(curPos);
+        constructionlocations.push_back(curPos);
+    }*/
 }
 
 std::unique_ptr<BuildJob> AIConstruction::GetBuildJob()
@@ -293,6 +340,31 @@ bool AIConstruction::ConnectFlagToRoadSytem(const noFlag* flag, std::vector<Dire
     {
         tmpRoute.clear();
         unsigned length;
+
+        //check this flag has a route
+        bool skip = false;
+        // check for building
+
+        auto checkRoutePresent = [](const noFlag* flag)
+        {
+            for(const auto dir : helpers::EnumRange<Direction>{})
+            {
+                if(flag->GetRoute(dir))
+                    return true;
+            }
+            return false;
+        };
+
+        const noBase* no = aii.gwb.GetNO(aii.gwb.GetNeighbour(curFlag->GetPos(), Direction::NorthWest));
+        if(no->GetType() != NodalObjectType::Buildingsite && no->GetType() != NodalObjectType::Building)
+        {
+            if(checkRoutePresent(curFlag) == false)
+            {
+                aii.DestroyFlag(curFlag);
+                continue;
+            }
+                
+        }
         // the flag should not be at a military building!
         if(aii.gwb.IsMilitaryBuildingOnNode(aii.gwb.GetNeighbour(curFlag->GetPos(), Direction ::NorthWest), true))
             continue;
@@ -307,21 +379,24 @@ bool AIConstruction::ConnectFlagToRoadSytem(const noFlag* flag, std::vector<Dire
         unsigned curNonFlagPts = 0;
         MapPoint tmpPos = flag->GetPos();
 
-
-        for(auto j : tmpRoute)
-        {
-            tmpPos = aii.gwb.GetNeighbour(tmpPos, j);
-            RTTR_Assert(aii.GetBuildingQuality(tmpPos) == aijh.GetAINode(tmpPos).bq);
-            if(aii.GetBuildingQuality(tmpPos) == BuildingQuality ::Nothing)
-                curNonFlagPts++;
-            else
-            {
-                if(maxNonFlagPts < curNonFlagPts)
-                    maxNonFlagPts = curNonFlagPts;
-                curNonFlagPts = 0;
-            }
-        }
-        if(maxNonFlagPts > 2) 
+         if(length > 4) // make sure road is fully flaggable
+         {
+             for(auto j : tmpRoute)
+             {
+                 tmpPos = aii.gwb.GetNeighbour(tmpPos, j);
+                 RTTR_Assert(aii.GetBuildingQuality(tmpPos) == aijh.GetAINode(tmpPos).bq);
+                 if(aii.GetBuildingQuality(tmpPos) == BuildingQuality ::Nothing)
+                     curNonFlagPts++;
+                 else
+                 {
+                     if(maxNonFlagPts < curNonFlagPts)
+                         maxNonFlagPts = curNonFlagPts;
+                     curNonFlagPts = 0;
+                 }
+             }
+         }
+       
+        if(maxNonFlagPts > 1)
             continue;
 
         // Find path from current flag to target. If the current flag IS the target then we have already a path with

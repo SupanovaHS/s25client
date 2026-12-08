@@ -336,11 +336,21 @@ void GameClient::GameLoaded()
         {
             for(unsigned id = 0; id < GetNumPlayers(); id++)
             {
-                if(GetPlayer(id).ps == PlayerState::AI)
+                
+                /* if(GetPlayer(id).ps == PlayerState::AI)
                 {
                     game->AddAIPlayer(CreateAIPlayer(id, GetPlayer(id).aiInfo));
                     SendNothingNC(id);
-                }
+                }*/
+                // FORCE ALL AI
+
+                GetPlayer(id).ps = PlayerState::AI;
+                GetPlayer(id).aiInfo.level = AI::Level::Hard;
+                GetPlayer(id).aiInfo.type = AI::Type::Default;
+
+                game->AddAIPlayer(CreateAIPlayer(id, GetPlayer(id).aiInfo));
+                SendNothingNC(id);
+                
             }
         }
         SendNothingNC();
